@@ -184,7 +184,7 @@ namespace rxWebReport.dataObjClasses
                             string measurementType = itemName.EndsWith("Temperatura") ? "Temperatura" :
                                                      (itemName.EndsWith("Humidade", StringComparison.OrdinalIgnoreCase) ||
                                                       itemName.EndsWith("Umidade", StringComparison.OrdinalIgnoreCase)) ? "Humidade" :
-                                                     itemName.EndsWith("BIPE") ? "Pressão" : "";
+                                                     IsPressureItem(itemName) ? "Pressão" : "";
 
                             results.Add(new dadosSensor
                             {

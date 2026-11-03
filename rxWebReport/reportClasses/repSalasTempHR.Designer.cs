@@ -180,7 +180,7 @@ namespace rxWebReport.reportClasses
             // 
             this.tableCell3.ExpressionBindings.AddRange(new DevExpress.XtraReports.UI.ExpressionBinding[] {
             new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "Text", "[Value]"),
-            new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "ForeColor", "Iif(EndsWith(?parRepItemPrefix, \'BIPE\'), [calcPressaoValueColor], Iif([Measuremen" +
+            new DevExpress.XtraReports.UI.ExpressionBinding("BeforePrint", "ForeColor", "Iif(EndsWith(?parRepItemPrefix, 'BIPE') Or StartsWith(?parRepItemPrefix, 'TDP'), [calcPressaoValueColor], Iif([Measuremen" +
                     "tType] = \'Temperatura\', [calcTempValueColor], Iif([MeasurementType] = \'Humidade\'" +
                     ", [calcHumidityValueColor], \'Black\')))\n")});
             this.tableCell3.ForeColor = System.Drawing.Color.Black;
@@ -604,7 +604,7 @@ namespace rxWebReport.reportClasses
             // 
             // calculatedField1
             // 
-            this.calculatedField1.Expression = "Iif(EndsWith(?parRepItemPrefix, \'BIPE\'), [calcPressaoValueColor], Iif([Measuremen" +
+            this.calculatedField1.Expression = "Iif(EndsWith(?parRepItemPrefix, 'BIPE') Or StartsWith(?parRepItemPrefix, 'TDP'), [calcPressaoValueColor], Iif([Measuremen" +
     "tType] = \'Temperatura\', [calcTempValueColor], Iif([MeasurementType] = \'Humidade\'" +
     ", [calcHumidityValueColor], \'\')))\n";
             this.calculatedField1.Name = "calculatedField1";
