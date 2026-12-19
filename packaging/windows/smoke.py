@@ -3,9 +3,19 @@ class NoRedirect(u.HTTPRedirectHandler):
     def redirect_request(self,*a): return None
 def check(base,fixture,out,auth=None):
     parsed=url.urlsplit(base)
-    if parsed.scheme!='https' and not (parsed.scheme=='http' and parsed.hostname=='127.0.0.1' and not auth):
+    if parsed.scheme!='https' and not (parsed.scheme=='http' and parsed.hostname in ('127.0.0.1','localhost') and not auth):
         raise ValueError('Use HTTPS for remote or authenticated tests')
     opener=u.build_opener(u.ProxyHandler({}),NoRedirect())
+    def fetch(target,headers):
+        try: return opener.open(u.Request(target,headers=headers),timeout=120)
+        except u.HTTPError as error:
+            if error.code!=301: raise
+            old=url.urlsplit(target)
+            new=url.urlsplit(url.urljoin(target,error.headers['Location']))
+            if (new.scheme,new.netloc,new.path,new.query,new.fragment)!=(old.scheme,old.netloc,old.path[:-5],old.query,''):
+                raise ValueError('Unexpected redirect')
+            error.close()
+            return opener.open(u.Request(new.geturl(),headers=headers),timeout=120)
     out.mkdir(exist_ok=False)
     for name in ('Bacio','DadosSensor','JaSaude'):
         ja=name=='JaSaude'
@@ -14,11 +24,11 @@ def check(base,fixture,out,auth=None):
         if not all(params.get(k) for k in ('item','dataInicial','dataFinal')): raise ValueError(name)
         target=base.rstrip('/')+f'/frmAgyliti/{name}/{page}.aspx?'+url.urlencode(params)
         if auth:
-            try: opener.open(target,timeout=60).close()
+            try: fetch(target,{}).close()
             except u.HTTPError as e:
                 if e.code!=fixture[name]['anonymousStatus']: raise
             else: raise ValueError('Unexpected anonymous access')
-        with opener.open(u.Request(target,headers=auth or {}),timeout=120) as r:
+        with fetch(target,auth or {}) as r:
             pattern=r'attachment;\s*filename="JaSaudeSalasTempHR_\d{8}_\d{6}\.pdf"' if ja else r'inline;\s*filename=DadosSensor\.pdf'
             if r.status!=200 or r.headers.get_content_type()!='application/pdf' or not re.fullmatch(pattern,r.headers.get('Content-Disposition','')):
                 raise ValueError(name+' response')

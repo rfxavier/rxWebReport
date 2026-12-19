@@ -23,6 +23,20 @@ def prepare(root):
         if pattern.search(s): raise ValueError(p.name)
         edits[p]=s
     if len(edits)!=3: raise ValueError('unexpected source')
+    config=app/'Web.config'
+    xml=config.read_text(encoding='utf-8-sig')
+    for section in ('connectionStrings','appSettings'):
+        xml,count=re.subn(fr'<{section}>.*?</{section}>',f'<{section}><clear/></{section}>',xml,flags=re.S)
+        if count!=1: raise ValueError(section)
+    if re.search(r'password\s*=|pwd\s*=|mqttServer',xml,re.I): raise ValueError('configuration review')
+    config.write_text(xml,encoding='utf-8-sig')
+    # This download page flushes the PDF and then Web Forms renders the body.
+    page=app/'frmAgyliti/JaSaude/DownloadSalasTempHR.aspx'
+    markup=page.read_text(encoding='utf-8-sig')
+    directive,sep,body=markup.partition('%>')
+    if not directive.startswith('<%@ Page ') or not sep or '<!DOCTYPE html>' not in body:
+        raise ValueError('unexpected download markup')
+    page.write_bytes((directive+sep).encode('utf-8'))
     for p,s in edits.items(): p.write_text(s,encoding='utf-8-sig')
 if __name__=='__main__':
     root=P.Path(sys.argv[1]).resolve()
