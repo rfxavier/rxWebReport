@@ -1,6 +1,6 @@
 # rxWebReport Windows candidate 0.1.0-rc1
 
-Windows Release compilation passed. Blocked before Windows container build. No image, checksum, application test or production approval. Keep all staging private. Only the files in this kit are candidates for a dedicated packaging branch after review.
+Windows Release compilation passed. Windows container and offline import tests passed. Production approval remains open. Keep all staging private. Only the files in this kit are candidates for a dedicated packaging branch after review.
 
 ## Evidence and risk
 
@@ -8,7 +8,7 @@ Public rfxavier/rxWebReport master b35809019ec4be8f1d0cd56e294eea72fc8b92a2 is o
 
 Treat public credential literals as compromised. Have their owner rotate them and review access. Never run unmodified source or reuse original config values. MySql.Data 6.10.9 and six active connection assignments require isolated fixtures. Deny outbound traffic except approved test services, including during startup. Review MQTT settings and all other endpoints. The project declares 30 DevExpress 21.1.5.0 references and licenses.licx. The archive scan found no explicit DllImport in web C# files. Native dependencies, fonts (including Arial in both designers), GAC differences and actual storage remain unverified.
 
-Linux evidence: stage.prepare ran on the pinned project and dataObjClasses from the public archive and emitted six keys. Python with PyMuPDF 1.26.6 ran test_local.py against a loopback mock. All three URL and PDF checks passed with one synthetic accented page each. Trailing HTML was rejected. Repeated on Windows with PyMuPDF 1.26.7. Windows 11 Home cannot run this Windows image. See Windows evidence below. No Windows image or production deployment.
+Linux evidence: stage.prepare ran on the pinned project and dataObjClasses from the public archive and emitted six keys. Python with PyMuPDF 1.26.6 ran test_local.py against a loopback mock. All three URL and PDF checks passed with one synthetic accented page each. Trailing HTML was rejected. Repeated on Windows with PyMuPDF 1.26.7. The test laptop was upgraded from Windows 11 Home to Pro. See Windows evidence below. No Windows image or production deployment.
 
 ## Private Windows build
 
@@ -26,7 +26,7 @@ Linux evidence: stage.prepare ran on the pinned project and dataObjClasses from 
 5. Use a dedicated runtime folder containing only Web.config. It is copied into the disposable container layer on startup. Protect that layer and never commit it. Confirm app pool read access, ASP.NET temp writes and any required durable mounts with least privilege. Confirm root hosting and x64. Test inside an isolated network before enabling any external route.
 
        $tag='rxwebreport:0.1.0-rc1-b358090'
-       docker run -d --name rx-test --mount type=bind,source=C:\runtime,target=C:\runtime,readonly -p 127.0.0.1:8181:80 $tag
+       docker run -d --name rx-test --isolation=hyperv --network=none --mount type=bind,source=C:\runtime,target=C:\runtime,readonly $tag
        docker inspect --format '{{.State.Health.Status}}' rx-test
 
 ## Acceptance and offline handoff
@@ -55,4 +55,20 @@ On Windows x64 the published site ran in IIS Express with an isolated MySQL 8.0 
 - Comparing the first successful runs before and after the markup fix, every non-cover page rendered pixel-identically. Arial and Arial Bold were present. Accented text and vector drawing content were detected. This is a local regression check only.
 - A separate .NET Framework HttpClient.GetByteArrayAsync check using the same start and end date as the desktop download logic returned a parseable three-page PDF containing the fixture value. The desktop application itself was not run.
 
-Confirm the intended authentication boundary before any exposure. A proxy, Windows authentication and legacy permissions were not tested. A licensed clean Windows container run and a visual check against an approved legacy baseline remain mandatory for release.
+Confirm the intended authentication boundary before any exposure. A proxy, Windows authentication and legacy permissions were not tested. The clean container run is documented below. An approved legacy comparison remains open.
+
+## Container verification for 0.1.0-rc1
+
+See [HANDOFF.md](HANDOFF.md) for import, verification, runtime injection and rollback. The archive and runtime template are private. The base manifest was mcr.microsoft.com/dotnet/framework/aspnet@sha256:ee71b967edbbd8289df4a3356bc4d9201259df1014c013c6ad810762357c5ee2. The Docker context contained two packaging files and 257 reviewed site files. For a new build run the following from this folder before package.ps1, using the approved staged publish tree. Review the generated CSV independently before treating it as the approved manifest.
+
+    python manifest.py C:\src\rxWebReport\obj\Release\Package\PackageTmp C:\src\rxWebReport C:\private\candidate.csv
+
+Use a licensed source for every dependency. The first container rejected a DevExpress.Data assembly with HRESULT 0x80131045. Even matching identity strings do not establish validity. A vendor-signed .NET Framework runtime with the same assembly version 21.1.5.0 and file version 21.1.5.21260 resolved this in isolated staging. Verify the publisher and run sn.exe -vf before accepting any replacement. The audit now checks all 39 runtime signatures before packaging. Use Windows PowerShell 5.1 with the .NET Framework SDK for the reflection audit. Never disable signature verification.
+
+The exported image reloaded with its original ID. All 17 layer digests and all 257 site file hashes matched. A fresh Hyper-V isolated container passed the same tests as the original with a synthetic, loopback-only MySQL 8.0 fixture. Each request returned a same-origin 301 then HTTP 200 application/pdf. Bacio and DadosSensor returned five pages each. Humidity and temperature each returned three pages. A single comma-separated temperature and humidity request with equal start and end dates returned six pages, temperature first. The server used the expected timestamped attachment name. The non-cover pages rendered identically before and after reload. Server Core substituted Lucida Console for Arial, changing title wrapping and chart spacing compared with local IIS Express. Accents and expected sensor values remained present. This is a laptop acceptance candidate. Target-host, production identity, tray-client and legacy IIS parity remain open.
+
+| Tested URL path | PDF response |
+| --- | --- |
+| /frmAgyliti/Bacio/relDadosSensor.aspx | Inline DadosSensor.pdf |
+| /frmAgyliti/DadosSensor/relDadosSensor.aspx | Inline DadosSensor.pdf |
+| /frmAgyliti/JaSaude/DownloadSalasTempHR.aspx | Attachment JaSaudeSalasTempHR_yyyyMMdd_HHmmss.pdf |
