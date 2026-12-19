@@ -1,0 +1,47 @@
+# rxWebReport Windows candidate 0.1.0-rc1
+
+Windows Release compilation passed. Blocked before Windows container build. No image, checksum, application test or production approval. Keep all staging private. Only the files in this kit are candidates for a dedicated packaging branch after review.
+
+## Evidence and risk
+
+Public rfxavier/rxWebReport master b35809019ec4be8f1d0cd56e294eea72fc8b92a2 is one AnyCPU Web Forms project targeting 4.6.1 with InProc sessions. Web.config uses authentication None and Startup leaves ConfigureAuth commented out. Confirm IIS and proxy policy, TLS, path prefix, cookie keys, session affinity and anonymous status per route before exposing a listener. Preserve the original URL externally. Do not assume authorization from a cookie middleware registration.
+
+Treat public credential literals as compromised. Have their owner rotate them and review access. Never run unmodified source or reuse original config values. MySql.Data 6.10.9 and six active connection assignments require isolated fixtures. Deny outbound traffic except approved test services, including during startup. Review MQTT settings and all other endpoints. The project declares 30 DevExpress 21.1.5.0 references and licenses.licx. The archive scan found no explicit DllImport in web C# files. Native dependencies, fonts (including Arial in both designers), GAC differences and actual storage remain unverified.
+
+Linux evidence: stage.prepare ran on the pinned project and dataObjClasses from the public archive and emitted six keys. Python with PyMuPDF 1.26.6 ran test_local.py against a loopback mock. All three URL and PDF checks passed with one synthetic accented page each. Trailing HTML was rejected. Repeated on Windows with PyMuPDF 1.26.7. Windows 11 Home cannot run this Windows image. No Docker image, real reports, authentication, legacy comparison or desktop client tests yet.
+
+## Private Windows build
+
+1. Confirm licensed Windows Server 2022 x64, supported Windows container engine with Docker CLI, isolation and matching host build against [Microsoft compatibility](https://learn.microsoft.com/en-us/virtualization/windowscontainers/deploy-containers/version-compatibility). Verify [image terms](https://learn.microsoft.com/virtualization/windowscontainers/images-eula) and applicable DevExpress 21.1 license before transfer. Resolve mcr.microsoft.com/dotnet/framework/aspnet:4.8.1-windowsservercore-ltsc2022 on the approved Windows host and record RepoDigests, OS version and engine. This is a candidate in-place runtime. Retain the original target and verify application compatibility.
+2. On an isolated licensed builder use VS 2019 Web Build Tools, .NET 4.6.1 targeting pack, NuGet, Python 3 and Windows PowerShell 5.1. Use a disposable clean git checkout at the SHA above. Run python stage.py C:\src outside it. Review the diff. Add all emitted keys as connectionStrings in a separate private runtime Web.config using approved nonproduction values. Preserve required sections, providers, modules and redirects, disable debug and sanitize every setting. Never include the root config in the build context. Review nested configs too.
+3. From C:\src in Developer PowerShell run the following with an approved package source and fresh private output. Stop on each failure. Supply only verified runtime DLLs in C:\approved. Never copy a developer install or the whole GAC.
+
+       msbuild rxWebReport\rxWebReport.csproj /t:Restore /p:RestorePackagesConfig=true /p:RestoreRepositoryPath=C:\src\packages
+       msbuild rxWebReport\rxWebReport.csproj /p:Configuration=Release /p:Platform=AnyCPU /p:ReferencePath=C:\approved /p:DeployOnBuild=true /p:WebPublishMethod=Package /v:diagnostic > C:\private\build.log
+
+4. Review ResolveAssemblyReference in the private log and compare against an approved legacy assembly inventory. Check redirected versions, native bitness, ASP.NET dynamic compilation, licenses and all loaded modules on a clean host. Resolve every missing reference before release. audit.ps1 checks top-level managed bin DLLs and exact direct and transitive DevExpress identities there. Native DLLs there require separate review and may stop the audit. Verify redistributability individually. Scan published contents including embedded resources, assemblies and configs for secrets and data. Create a separately reviewed CSV with Path,SHA256 for approved relative files only. Include required nested configs, markup, assets and compiler support files. Run from the kit directory with $base set to the approved repository digest.
+
+       .\package.ps1 C:\src\rxWebReport\obj\Release\Package\PackageTmp C:\src\rxWebReport\rxWebReport.csproj C:\private\approved.csv $base
+
+5. Use a dedicated runtime folder containing only Web.config. It is copied into the disposable container layer on startup. Protect that layer and never commit it. Confirm app pool read access, ASP.NET temp writes and any required durable mounts with least privilege. Confirm root hosting and x64. Test inside an isolated network before enabling any external route.
+
+       $tag='rxwebreport:0.1.0-rc1-b358090'
+       docker run -d --name rx-test --mount type=bind,source=C:\runtime,target=C:\runtime,readonly -p 127.0.0.1:8181:80 $tag
+       docker inspect --format '{{.State.Health.Status}}' rx-test
+
+## Acceptance and offline handoff
+
+Service and TCP health alone are insufficient. Verify port binding support and isolation first. Use an approved HTTPS test proxy for authenticated requests. Run python smoke.py https://approved-test-base fixture.json evidence-new with a fresh output directory. Use a private JSON object keyed by Bacio, DadosSensor and JaSaude. Each value has query with item, dataInicial and dataFinal (yyyy-MM-dd), plus required grupo, host, limits and other sensor inputs where applicable, and expect as a nonempty list of known text values. Supply anonymousStatus for protected routes and inject TEST_HEADERS as a private JSON header object via a secret manager. Run separately for different policies. No automatic redirects. Validate login and denial behavior independently.
+
+Repeat on approved legacy IIS using the same data and separate credentials. Compare page counts, extracted values, fonts, accents, charts and rendered PNGs. Check JaSaude attachment timestamp and actual WinForms download if used. Preserve private results. Confirm restart behavior and no unintended endpoints. Only after acceptance and licensing review export to a fresh private destination.
+
+    docker save -o rxwebreport-0.1.0-rc1.tar $tag
+    (Get-FileHash rxwebreport-0.1.0-rc1.tar -Algorithm SHA256).Hash | Set-Content rxwebreport-0.1.0-rc1.sha256
+
+Stop on any nonzero exit. Record image ID, base digest, source and kit hashes, approved manifest and test evidence. On an isolated matching target compare Get-FileHash with the trusted checksum before docker load -i rxwebreport-0.1.0-rc1.tar. Verify image ID and repeat startup and acceptance on an alternate port. Keep prior image, config and IIS route available. For an approved future cutover drain sessions first. On regression restore the previous route and matching config, retest all three paths and isolate the failed instance. No rollout is authorized here.
+
+## Windows build notes
+
+The pinned source omits Properties\licenses.licx. Before step 3 use .\components.ps1 C:\src\rxWebReport C:\approved from this kit on a licensed developer workstation only. Supply the approved development reference directory to both components.ps1 and MSBuild ReferencePath. This creates a list of component names for the standard Microsoft license compiler. It neither grants rights nor checks entitlement. Verify the component list and licensing with the owner. Never copy the reference folder into the image.
+
+The VS 2019 test restored 72 packages and matched 30 direct DevExpress identities. The Release package staging tree contained 194 top-level bin DLLs including 39 DevExpress 21.1.5.0 DLLs. Reflection inspection found no unmatched DevExpress identity in that set. MSB3247 conflicts and six CS0168 warnings need review. Verify framework and native dependencies on a clean Windows container. The intermediate Web Deploy ZIP includes original configuration. Never distribute it. Only use an independently approved manifest after sanitization.
